@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>รักของเนส (The Nes's Love Story)</title>
+    <style>
+        /* CSS สำหรับจัดรูปแบบเกม */
+        :root {
+            --primary-color: #ff6e40;
+            --secondary-color: #81c784;
+            --textbox-bg: #fffde7;
+            --dialogue-text-color: #333;
+            --namebox-bg: #212121;
+            --namebox-text-color: #ffffff;
+            --choice-button-bg: #ffab91;
+            --choice-button-hover: #ff8a65;
+        }
+
+        body {
+            font-family: 'Sukhumvit Set', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #fce4ec;
+            color: #333;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        #game-container {
+            width: 1080px; 
+            height: 720px; 
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            background-color: #fff;
+            position: relative;
+            border: 5px solid var(--primary-color);
+        }
+
+        /* **************************************************** */
+        /* กล่องแสดงคะแนนความสัมพันธ์ */
+        /* **************************************************** */
+        #score-display {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background-color: #fff;
+            color: #d81b60;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 1.2em;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+            z-index: 25;
+            transition: opacity 0.3s;
+        }
+        
+        /* **************************************************** */
+        /* Notification สำหรับการเปลี่ยนแปลงคะแนน */
+        /* **************************************************** */
+        .score-notification {
+            position: absolute;
+            top: 50px;
+            left: 15px;
+            font-size: 1.8em;
+            font-weight: bold;
+            opacity: 0;
+            animation: score-fade-out 1.5s forwards;
+            z-index: 30;
+            pointer-events: none;
+        }
+
+        .score-notification.positive {
+            color: #ff6e40;
+            text-shadow: 1px 1px #fff;
+        }
+
+        .score-notification.negative {
+            color: #d32f2f;
+            text-shadow: 1px 1px #fff;
+        }
+
+        @keyframes score-fade-out {
+            0% { transform: translateY(0); opacity: 1; }
+            50% { transform: translateY(-10px); opacity: 1; }
+            100% { transform: translateY(-20px); opacity: 0; }
+        }
+
+
+        #scene-image {
+            width: 100%;
+            height: 500px;
+            background-size: cover;
+            background-position: center;
+            flex-shrink: 0;
+            position: relative;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            transition: background-image 0.7s ease-in-out;
+        }
+        
+        .character-sprite {
+            height: 90%; 
+            position: absolute;
+            bottom: 0;
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out, left 0.5s ease-in-out, right 0.5s ease-in-out;
+            opacity: 0; 
+            max-width: 300px;
+            object-fit: contain; 
+            z-index: 5;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .sprite-center { left: 50%; transform: translateX(-50%); right: auto; }
+        .sprite-left { left: 10%; transform: translateX(0); right: auto; }
+        .sprite-right { right: 10%; transform: translateX(0); left: auto; }
+
+        #textbox {
+            height: 220px; 
+            padding: 20px 30px;
+            background-color: var(--textbox-bg);
+            border-top: 5px solid var(--primary-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        #character-name {
+            font-size: 1.4em;
+            font-weight: bold;
+            color: var(--namebox-text-color);
+            padding: 8px 20px;
+            background-color: var(--namebox-bg);
+            border-radius: 5px;
+            display: inline-block;
+            min-width: 100px;
+            text-align: center;
+            position: absolute;
+            top: 470px; 
+            left: 30px;
+            z-index: 15;
+        }
+
+        #dialogue-text {
+            font-size: 1.3em;
+            line-height: 1.8;
+            min-height: 80px;
+            color: var(--dialogue-text-color);
+            margin-top: 25px;
+            cursor: pointer;
+            z-index: 10;
+            position: relative;
+            flex-grow: 1;
+        }
+
+        #choices-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            padding-top: 15px;
+            z-index: 10;
+        }
+
+        .choice-button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            background-color: var(--choice-button-bg);
+            color: white;
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            box-shadow: 0 4px var(--choice-button-hover);
+            min-width: 200px;
+        }
+
+        .choice-button:hover {
+            background-color: var(--choice-button-hover);
+        }
+
+        .choice-button:active {
+            transform: translateY(2px);
+            box-shadow: 2px 2px var(--choice-button-hover);
+        }
+
+        /* หน้าจอเริ่มต้น */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #f8bbd0 0%, #e6a2b8 100%); 
+            color: #333;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 20; 
+        }
+        .overlay h1 { 
+            font-size: 3.5em;
+            margin-bottom: 10px; 
+            color: #d81b60; 
+            text-shadow: 2px 2px #fff;
+        }
+        .overlay p { 
+            font-size: 1.4em;
+            max-width: 80%; 
+            margin-bottom: 25px;
+            font-weight: 500;
+        }
+        .how-to-play {
+            background-color: rgba(255, 255, 255, 0.8);
+            padding: 15px 30px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .how-to-play h3 {
+            color: var(--primary-color);
+            margin-top: 0;
+            margin-bottom: 8px;
+            font-size: 1.5em;
+        }
+        .how-to-play ul {
+            list-style: none;
+            padding: 0;
+            text-align: left;
+            font-size: 1.1em;
+        }
+        .how-to-play li {
+            margin-bottom: 5px;
+        }
+        .start-button, .restart-button, .continue-button {
+            margin-top: 15px;
+            padding: 18px 40px;
+            font-size: 1.5em;
+            background-color: var(--primary-color);
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            color: white;
+            box-shadow: 0 5px #d84315;
+            transition: transform 0.2s;
+        }
+        .start-button:hover, .continue-button:hover {
+            transform: scale(1.05);
+        }
+        
+        .ending-good-high { background: linear-gradient(to top right, #ffe0b2, #ffcc80); color: #333; }
+        .ending-good-low { background: linear-gradient(to top right, #ffcdd2, #ffb3a7); color: #333; }
+        .ending-bad-high { background: linear-gradient(to top right, #c5cae9, #9fa8da); color: #333; }
+        .ending-bad-low { background: linear-gradient(to top right, #ef9a9a, #e57373); color: white; }
+        
+        .action-text {
+            color: #757575;
+            font-style: italic;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <div id="score-display" style="opacity:0;"></div> <div id="scene-image">
+        <img id="sprite-nes" class="character-sprite sprite-left" 
+            src="https://via.placeholder.com/200x400/3e2723/fff?text=NES+%5Bผิวแทน+แว่น%5D" alt="เนส">
+        <img id="sprite-kao" class="character-sprite sprite-right" 
+            src="https://via.placeholder.com/200x400/b71c1c/fff?text=KAO+%5Bผิวแทน%5D" alt="เก้า">
+        <img id="sprite-tawan" class="character-sprite sprite-center" 
+            src="https://via.placeholder.com/200x400/cfd8dc/333?text=TAWAN+%5Bผิวขาว+แว่น%5D" alt="ตะวัน">
+        <img id="sprite-aom" class="character-sprite sprite-right" 
+            src="https://via.placeholder.com/200x400/f48fb1/fff?text=AOM+%5Bผู้หญิง%5D" alt="อ้อม">
+        <img id="sprite-gita" class="character-sprite sprite-left" 
+            src="https://via.placeholder.com/200x400/ab47bc/fff?text=GITA+%5Bผู้หญิง%5D" alt="กีต้า">
+    </div>
+    
+    <div id="textbox">
+        <div id="character-name"></div>
+        <div id="dialogue-text"></div>
+        <div id="choices-container">
+            </div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <h1>💞 ความรักระหว่างเก้า 💖 กับ เนส</h1>
+        <p>คุณคือ **เนส** ที่กำลังเผชิญกับความรู้สึกที่ซ่อนเร้นของเพื่อนสนิท **เก้า** เส้นทางความรักของคุณจะลงเอยอย่างไร ขึ้นอยู่กับการตัดสินใจของคุณ!</p>
+        
+        <div class="how-to-play">
+            <h3>🎮 วิธีเล่น</h3>
+            <ul>
+                <li>✨ **คลิกที่กล่องข้อความ** เพื่อเดินเรื่องต่อ</li>
+                <li>เลือกคำตอบที่รู้สึกดีต่อเก้า (น่ารัก/ใส่ใจ) เพื่อ **เพิ่มคะแนนความสัมพันธ์ (+1)**</li>
+                <li>คะแนนความสัมพันธ์จะส่งผลต่อฉากจบ!</li>
+            </ul>
+        </div>
+
+        <button id="start-button" class="start-button">เริ่มเรื่องราว ➡️</button>
+    </div>
+
+    <div id="intro-screen" class="overlay" style="display:none;">
+        <h1>แนะนำตัวละครหลัก 🎭</h1>
+        <p>ทำความรู้จักกับตัวละครที่จะมากำหนดความรักของคุณ:</p>
+        <div class="how-to-play">
+            <ul>
+                <li>👤 **เนส (ผู้เล่น):** หนุ่มผิวแทน (Protagonist) ที่ต้องตัดสินใจเลือกความสัมพันธ์</li>
+                <li>💘 **เก้า:** เพื่อนสนิทที่แอบชอบเนส และพยายามทำทุกทางเพื่อให้เนสรัก</li>
+                <li>☀️ **ตะวัน:** อดีตคนคุย/แฟนเก่าของเนส ที่กลับเข้ามาในชีวิต</li>
+                <li>👯‍♀️ **อ้อม & กีต้า:** สองเพื่อนซี้ที่เป็นที่ปรึกษาด้านความรักให้กับเก้า</li>
+            </ul>
+        </div>
+        <button id="continue-button" class="continue-button">พร้อมแล้ว! เริ่มเกม 🚀</button>
+    </div>
+
+</div>
+
+<script>
+    const characters = {
+        'เนส': { name: 'เนส', spriteId: 'sprite-nes' },
+        'เก้า': { name: 'เก้า', spriteId: 'sprite-kao' },
+        'ตะวัน': { name: 'ตะวัน', spriteId: 'sprite-tawan' },
+        'อ้อม': { name: 'อ้อม', spriteId: 'sprite-aom' },
+        'กีต้า': { name: 'กีต้า', spriteId: 'sprite-gita' },
+        'การกระทำ': { name: '...การกระทำ...', spriteId: null }
+    };
+
+    const scenes = {
+        'ศาลา': 'url("https://via.placeholder.com/1080x500/a5d6a7/333?text=Gazebo+-+Quiet+Corner")',
+        'ห้องเรียน': 'url("https://via.placeholder.com/1080x500/c8e6c9/333?text=Classroom+-+Morning+Light")',
+        'ทางเดิน รร.': 'url("https://via.placeholder.com/1080x500/ffcdd2/333?text=School+Path+-+After+School")',
+        'พระอาทิตย์ตก': 'url("https://via.placeholder.com/1080x500/ff8a65/fff?text=Sunset+-+Happy+Ending")',
+        'ทางเดิน รร. มืด': 'url("https://via.placeholder.com/1080x500/bdbdbd/fff?text=Dark+School+Path+-+Lonely+End")'
+    };
+
+    let kao_score = 0; // คะแนนความสัมพันธ์ เริ่มต้นที่ 0
+
+    // **********************************************
+    // เนื้อเรื่องที่มีการโต้ตอบและคะแนน
+    // **********************************************
+    const story = [
+        // ฉาก 1: ศาลา - เนสและเก้าพักกลางวัน (เพิ่มการโต้ตอบ)
+        ['scene', 'ศาลา', ''],
+        ['show-sprite', 'เนส', 'left'],
+        ['show-sprite', 'เก้า', 'right'],
+        ['dialogue', 'เนส', ' (ถอนหายใจ) กลางวันแล้ว ได้มานั่งพักที่ศาลาเหมือนทุกที สบายจัง 😊'],
+        ['dialogue', 'เก้า', 'ใช่ไหมล่ะ? ที่นี่เงียบดี ฉันเลยชอบมากับนาย 💖'],
+        ['dialogue', 'เนส', 'วันนี้แกดูดีใจเป็นพิเศษนะ มีอะไรเหรอเก้า?'],
+
+        ['choice', null, 'เนสจะตอบกลับความรู้สึกของเก้าอย่างไร?'],
+        ['choice-1', ' (ยิ้มหวาน) แค่ได้อยู่กับแกก็ดีแล้ว', 'ตอบ_หวาน_1'],
+        ['choice-2', ' (หัวเราะ) ไม่มีอะไรหรอก ฉันหิวข้าวแล้ว!', 'ตอบ_เพื่อน_1'],
+
+        // --- ROUTE: ตอบ_หวาน_1 ---
+        ['label', 'ตอบ_หวาน_1', ''],
+        ['dialogue', 'เก้า', ' (หน้าแดง) อ๊ะ... ฉันก็เหมือนกัน! 😳'],
+        ['action', 'การกระทำ', 'เก้ามีความสุขมาก: +1 Kao Score'],
+        ['score', '+1', ''], 
+        ['jump', 'หลัง_ฉาก1', ''],
+
+        // --- ROUTE: ตอบ_เพื่อน_1 ---
+        ['label', 'ตอบ_เพื่อน_1', ''],
+        ['dialogue', 'เก้า', 'อ่า... ใช่! หิวข้าวแล้ว! ไปซื้อขนมกัน! 😅'],
+        ['action', 'การกระทำ', 'เก้าแอบผิดหวังเล็กน้อย: -1 Kao Score'],
+        ['score', '-1', ''],
+        ['jump', 'หลัง_ฉาก1', ''],
+
+        ['label', 'หลัง_ฉาก1', ''],
+        ['dialogue', 'เก้า', 'นายรู้ไหม? ฉันนึกถึงเรื่องที่เคยมานั่งด้วยกันตั้งแต่ปีที่แล้วเลยนะ'],
+        ['dialogue', 'เนส', 'อือ ฉันก็จำได้'],
+        ['action', 'การกระทำ', 'เก้ามองเนสด้วยสายตาที่อ่อนโยนและรอยยิ้มที่อ่อนหวานกว่าปกติ เนสเริ่มรู้สึกสับสน'],
+        ['hide-all', null, ''],
+
+        // ฉาก 2: ห้องเรียน - เก้าปรึกษาอ้อมและกีต้า
+        ['scene', 'ห้องเรียน', ''],
+        ['show-sprite', 'กีต้า', 'left'],
+        ['show-sprite', 'อ้อม', 'right'],
+        ['dialogue', 'เก้า', 'อ้อม! กีต้า! ฉันได้คะแนนเพิ่ม! ฉันต้องทำไงต่อดี? 🥺'],
+        ['dialogue', 'กีต้า', 'ดีมาก! แกต้องทำให้เนสรู้สึกว่าแกคือคนสำคัญที่สุด!'],
+        ['dialogue', 'อ้อม', 'แต่ต้องระวังตะวันนะ! ได้ยินมาว่าเขาจะกลับมา'],
+        ['dialogue', 'เก้า', 'ตะวัน? ฉันจะแพ้ตะวันไม่ได้!'],
+        ['hide-all', null, ''],
+
+        // ฉาก 3: ศาลา - เนสคุยกับตะวัน (เพิ่มการโต้ตอบ)
+        ['scene', 'ศาลา', ''],
+        ['show-sprite', 'เนส', 'left'],
+        ['show-sprite', 'ตะวัน', 'right'],
+        ['dialogue', 'เนส', 'ตะวัน! ไม่เจอกันนานเลย'],
+        ['dialogue', 'ตะวัน', 'ใช่! ช่วงนี้ฉันเห็นนายอยู่แต่กับเก้า เลยไม่กล้าเข้ามาทัก'],
+        ['dialogue', 'เนส', 'อ๋อ เก้าเขาก็แค่เพื่อนสนิทน่ะ'],
+
+        ['choice', null, 'ตะวันถามเรื่องความสัมพันธ์กับเก้า เนสจะตอบอย่างไร?'],
+        ['choice-1', 'เพื่อนสนิทที่สุด ไม่มีอะไรเกินเลย', 'ตอบ_เป็นเพื่อน_2'],
+        ['choice-2', 'ไม่รู้สิ... ช่วงนี้ฉันก็สับสนกับเก้าเหมือนกัน', 'ตอบ_สับสน_2'],
+
+        // --- ROUTE: ตอบ_เป็นเพื่อน_2 ---
+        ['label', 'ตอบ_เป็นเพื่อน_2', ''],
+        ['dialogue', 'ตะวัน', ' (ยิ้มอย่างโล่งใจ) ถ้าอย่างนั้นก็ดี...'],
+        ['action', 'การกระทำ', 'เนสทำให้ตะวันสบายใจ'],
+        ['jump', 'หลัง_ตะวัน', ''],
+
+        // --- ROUTE: ตอบ_สับสน_2 ---
+        ['label', 'ตอบ_สับสน_2', ''],
+        ['dialogue', 'ตะวัน', ' (สายตาเป็นประกาย) นายสับสนเหรอ? ถ้าอย่างนั้น... ฉันก็มีโอกาสสิ'],
+        ['action', 'การกระทำ', 'เนสทำให้ตะวันมีความหวัง'],
+        ['jump', 'หลัง_ตะวัน', ''],
+
+        ['label', 'หลัง_ตะวัน', ''],
+        ['action', 'การกระทำ', 'เนสและตะวันหัวเราะคุยกันอย่างสนุกสนาน'],
+        
+        ['show-sprite', 'เก้า', 'center'],
+        ['dialogue', 'เก้า', ' (โผล่มา ทำหน้าบึ้ง) คุยอะไรกันอยู่เหรอ? 😠'],
+        ['dialogue', 'ตะวัน', 'คุยเรื่องทั่วๆ ไปน่ะ เก้าทำไมต้องทำหน้าดุขนาดนั้น?'],
+        
+        ['choice', null, 'เนสจะจัดการสถานการณ์ที่ตึงเครียดนี้อย่างไร?'],
+        ['choice-1', ' (ดุเก้าเบาๆ) เก้า อย่าเสียงดังสิ ฉันแค่คุยกับเพื่อน', 'เข้าข้าง_ตะวัน'],
+        ['choice-2', ' (จับมือเก้า) ตะวัน... ฉันต้องไปกับเก้าแล้วนะ', 'เข้าข้าง_เก้า'],
+
+        // --- ROUTE: เข้าข้าง_ตะวัน ---
+        ['label', 'เข้าข้าง_ตะวัน', ''],
+        ['dialogue', 'เก้า', ' (หน้าเสีย) ...โอเค ฉันไปก่อนก็ได้ 😔'],
+        ['action', 'การกระทำ', 'เก้าเดินออกไปอย่างเงียบ ๆ: -1 Kao Score'],
+        ['score', '-1', ''], 
+        ['jump', 'หลัง_หึง', ''],
+
+        // --- ROUTE: เข้าข้าง_เก้า ---
+        ['label', 'เข้าข้าง_เก้า', ''],
+        ['dialogue', 'เก้า', ' (ยิ้มเล็กน้อย) ดีใจจัง... ตะวัน ฉันกับเนสมีเรื่องส่วนตัวต้องคุยกันนะ'],
+        ['dialogue', 'ตะวัน', 'อ่า... โอเค ไว้คุยกันนะเนส 👋'],
+        ['action', 'การกระทำ', 'เก้ายิ้มแก้มปริ: +1 Kao Score'],
+        ['score', '+1', ''],
+        ['jump', 'หลัง_หึง', ''],
+        
+        ['label', 'หลัง_หึง', ''],
+        ['hide-all', null, ''],
+        ['dialogue', 'เนส', ' (คิดในใจ) ฉันต้องตัดสินใจแล้ว ว่าฉันจะให้ความหวังใคร...'],
+
+
+        // ฉาก 4: ทางเดิน รร. - เก้าพยายามจีบ (เพิ่มตัวเลือกโต้ตอบ)
+        ['scene', 'ทางเดิน รร.', ''],
+        ['show-sprite', 'เนส', 'left'],
+        ['show-sprite', 'เก้า', 'right'],
+        ['dialogue', 'เก้า', 'เนส! นี่ขนมที่นายชอบ! ฉันซื้อมาฝาก 🎁'],
+        ['dialogue', 'เนส', 'ว้าว! ขอบคุณนะเก้า... นายรู้ได้ไงว่าฉันอยากกิน?'],
+        ['dialogue', 'เก้า', 'ฉันจำได้ทุกอย่างที่นายชอบ! (พยายามยิ้ม)'],
+        
+        ['choice', null, 'เนสจะตอบกลับความใส่ใจของเก้าอย่างไร?'],
+        ['choice-1', ' (ลูบหัวเก้าเบาๆ) ขอบใจนะ นายดีกับฉันเกินไปแล้ว 😊', 'ตอบ_น่ารัก'],
+        ['choice-2', ' (ยิ้มแบบเพื่อน) ขอบใจนะ ฉันก็ชอบอันนี้แหละ เอาไว้เลี้ยงน้ำคืนนะเพื่อน', 'ตอบ_เพื่อนสนิท'],
+
+        // --- ROUTE: ตอบ_น่ารัก ---
+        ['label', 'ตอบ_น่ารัก', ''],
+        ['dialogue', 'เก้า', ' (หน้าแดงมาก) ไม่เป็นไรเลย... นายมีความสุขก็พอแล้ว 💖'],
+        ['action', 'การกระทำ', 'เนสทำฟิลน่ารักใส่เก้า: +1 Kao Score'],
+        ['score', '+1', ''], 
+        ['jump', 'ฉาก_สารภาพรัก_เงื่อนไข', ''],
+
+        // --- ROUTE: ตอบ_เพื่อนสนิท ---
+        ['label', 'ตอบ_เพื่อนสนิท', ''],
+        ['dialogue', 'เก้า', ' (เสียงเบาลง) อ่า... อือ... งั้นฉันไปก่อนนะ 😞'],
+        ['action', 'การกระทำ', 'เนสตอบแบบเพื่อนห่างเหิน: -1 Kao Score'],
+        ['score', '-1', ''],
+        ['jump', 'ฉาก_สารภาพรัก_เงื่อนไข', ''],
+
+        // ฉาก 5: สารภาพรัก (การตัดสินใจและเงื่อนไข)
+        ['label', 'ฉาก_สารภาพรัก_เงื่อนไข', ''],
+        ['dialogue', 'เนส', 'เย็นวันนั้น เก้าพาฉันมาที่ศาลาอีกครั้ง... เขากำลังจะสารภาพรัก'],
+        ['hide-all', null, ''],
+        ['scene', 'ศาลา', ''],
+        ['show-sprite', 'เก้า', 'center'],
+        ['action', 'การกระทำ', 'เก้าเงียบไปสักพัก มองหน้าเนสอย่างจริงจัง'],
+        ['dialogue', 'เก้า', 'เนส... ฉันชอบนายมานานแล้ว... คบกับฉันได้ไหม? 🥺'],
+        
+        ['choice', null, 'การตัดสินใจครั้งสุดท้าย'],
+        ['choice-1', 'ใช่! ฉันก็รู้สึกดีกับนายมานานแล้ว', 'ตัดสินใจ_ใช่'],
+        ['choice-2', 'ไม่... ฉันคิดกับนายแค่เพื่อนเท่านั้น', 'ตัดสินใจ_ไม่'],
+
+        // --- ฉากจบ: ตอบ ใช่ ---
+        ['label', 'ตัดสินใจ_ใช่', ''],
+        ['condition', 'kao_score >= 0', 'จบดี_สูง', 'จบดี_ต่ำ'], 
+
+        ['label', 'จบดี_สูง', ''],
+        ['dialogue', 'เนส', '...'],
+        ['จบดี_สูง', null, ''],
+
+        ['label', 'จบดี_ต่ำ', ''],
+        ['dialogue', 'เนส', '...'],
+        ['จบดี_ต่ำ', null, ''],
+
+        // --- ฉากจบ: ตอบ ไม่ ---
+        ['label', 'ตัดสินใจ_ไม่', ''],
+        ['condition', 'kao_score >= 0', 'จบเศร้า_สูง', 'จบเศร้า_ต่ำ'], 
+
+        ['label', 'จบเศร้า_สูง', ''],
+        ['dialogue', 'เนส', '...'],
+        ['จบเศร้า_สูง', null, ''],
+
+        ['label', 'จบเศร้า_ต่ำ', ''],
+        ['dialogue', 'เนส', '...'],
+        ['จบเศร้า_ต่ำ', null, '']
+    ];
+
+    const endings = {
+        'จบดี_สูง': {
+            title: '🎉 Happy Ending: รักที่อบอุ่นและชัดเจน',
+            image: 'พระอาทิตย์ตก',
+            // **********************************************
+            // แก้ไข: เพิ่มฉากกอด/จูบ
+            // **********************************************
+            message: 'เนสตอบ "ใช่" เก้าโผเข้ากอดเนสอย่างแรงด้วยความดีใจจนตัวลอย **เนสกระชับอ้อมกอดและบรรจงจูบเก้าอย่างอ่อนโยน** เพื่อเป็นการยืนยันความรู้สึกที่ซ่อนไว้มานาน **"ฉันรักนายนะ เก้า..."** ความสัมพันธ์ของเพื่อนรักได้เริ่มต้นบทใหม่ในฐานะคู่รักอย่างสมบูรณ์!',
+            class: 'ending-good-high'
+        },
+        'จบดี_ต่ำ': {
+            title: '😊 Neutral Ending: จุดเริ่มต้นของความรัก',
+            image: 'พระอาทิตย์ตก',
+            message: 'เนสตอบ "ใช่" เก้าดีใจมาก แม้ว่าเราจะแสดงออกแบบเพื่อนมาตลอด แต่เก้าก็ยังได้เริ่มต้นความสัมพันธ์ **"ขอบคุณนะเนส ฉันจะทำให้นายมีความสุขที่สุด!"** (แฮปปี้ปกติ)',
+            class: 'ending-good-low'
+        },
+        'จบเศร้า_สูง': {
+            title: '💔 Tragic Ending: ปฎิเสธคนที่รักเราจริง',
+            image: 'ทางเดิน รร. มืด',
+            message: 'เนสตอบ "ไม่" เก้าเสียใจอย่างที่สุดและร้องไห้หนักมาก **"นายหลอกให้ฉันคิดว่านายก็รู้สึกดีเหรอ? ทำไมถึงทำแบบนี้..."** เนสกลับไปหาตะวัน แต่ใจยังคงคิดถึงใบหน้าของเก้าที่เสียใจ (เศร้ามาก เพราะคุณทำตัวเหมือนมีใจมาตลอด)',
+            class: 'ending-bad-high'
+        },
+        'จบเศร้า_ต่ำ': {
+            title: '😢 Sad Ending: กลับไปหาอดีต',
+            image: 'ทางเดิน รร. มืด',
+            message: 'เนสตอบ "ไม่" เก้าเศร้าแต่ก็ยอมรับ **"โอเค... ฉันเข้าใจ"** เนสกลับไปคบกับตะวัน แต่หัวใจยังรู้สึกว่างเปล่า (เศร้าปกติ เพราะความสัมพันธ์เป็นแค่เพื่อน)',
+            class: 'ending-bad-low'
+        }
+    };
+
+    let currentStep = 0;
+    const gameContainer = document.getElementById('game-container');
+    const startScreen = document.getElementById('start-screen');
+    const introScreen = document.getElementById('intro-screen');
+    const scoreDisplay = document.getElementById('score-display');
+    const sceneImage = document.getElementById('scene-image');
+    const dialogueText = document.getElementById('dialogue-text');
+    const characterName = document.getElementById('character-name');
+    const choicesContainer = document.getElementById('choices-container');
+
+    const spriteElements = {
+        'เนส': document.getElementById('sprite-nes'),
+        'เก้า': document.getElementById('sprite-kao'),
+        'ตะวัน': document.getElementById('sprite-tawan'),
+        'อ้อม': document.getElementById('sprite-aom'),
+        'กีต้า': document.getElementById('sprite-gita')
+    };
+
+    function hideAllSprites() {
+        for (const key in spriteElements) {
+            if (spriteElements[key]) {
+                spriteElements[key].style.opacity = 0;
+            }
+        }
+    }
+
+    function showSprite(charName, position = 'center') {
+        const sprite = spriteElements[charName];
+        if (sprite) {
+            sprite.className = `character-sprite sprite-${position}`;
+            sprite.style.opacity = 1;
+        }
+    }
+    
+    function updateScoreDisplay() {
+        scoreDisplay.textContent = `💖 ความสัมพันธ์กับเก้า: ${kao_score}`;
+        scoreDisplay.style.opacity = 1;
+    }
+
+    // ฟังก์ชัน: แสดง Notification การเปลี่ยนแปลงคะแนน
+    function showScoreChangeNotification(change) {
+        const notification = document.createElement('div');
+        notification.className = 'score-notification ' + (change > 0 ? 'positive' : 'negative');
+        
+        if (change > 0) {
+            notification.textContent = '💖 +1';
+        } else if (change < 0) {
+            notification.textContent = '💔 -1';
+        } else {
+            return;
+        }
+
+        // จัดตำแหน่งให้อยู่ใกล้กล่องคะแนน
+        notification.style.position = 'absolute';
+        notification.style.left = '15px';
+        notification.style.top = '15px';
+
+        gameContainer.appendChild(notification);
+
+        // ตั้งเวลาให้หายไป (Animation CSS จะจัดการการเคลื่อนไหว)
+        setTimeout(() => {
+            if (gameContainer.contains(notification)) {
+                gameContainer.removeChild(notification);
+            }
+        }, 1500); 
+    }
+    
+    function startGame() {
+        introScreen.style.display = 'none';
+        currentStep = 0;
+        kao_score = 0;
+        updateScoreDisplay(); 
+        hideAllSprites();
+        nextStep();
+    }
+
+    function showIntro() {
+        startScreen.style.display = 'none';
+        introScreen.style.display = 'flex';
+    }
+
+    function showEnding(endingKey) {
+        hideAllSprites();
+        scoreDisplay.style.opacity = 0; 
+        const ending = endings[endingKey];
+        const endingScreen = document.createElement('div');
+        endingScreen.className = 'overlay ' + ending.class;
+        endingScreen.innerHTML = `
+            <h1>${ending.title}</h1>
+            <p>${ending.message}</p>
+            <p style="font-size:1.2em;">คะแนนความสัมพันธ์สุดท้ายกับเก้า: **${kao_score}**</p>
+            <button class="restart-button">เล่นใหม่อีกครั้ง</button>
+        `;
+        sceneImage.style.backgroundImage = endings[endingKey].image ? scenes[endings[endingKey].image] : 'none';
+        gameContainer.appendChild(endingScreen);
+        
+        endingScreen.querySelector('.restart-button').addEventListener('click', () => {
+            gameContainer.removeChild(endingScreen);
+            startScreen.style.display = 'flex'; 
+        });
+    }
+
+    function nextStep(label = null) {
+        if (label) {
+            if (label.startsWith('จบ')) { 
+                showEnding(label);
+                return;
+            } 
+
+            const index = story.findIndex(item => item[0] === 'label' && item[1] === label);
+            if (index !== -1) {
+                currentStep = index;
+            }
+        }
+        
+        if (currentStep >= story.length) {
+            showEnding('จบเศร้า_ต่ำ'); 
+            return; 
+        }
+
+        const [type, char, text, spritePos] = story[currentStep];
+
+        choicesContainer.innerHTML = '';
+        dialogueText.classList.remove('action-text');
+        
+        // กำหนดให้คลิกไม่ได้ชั่วคราว จนกว่าจะถึงการจัดการ
+        dialogueText.onclick = null; 
+
+        switch (type) {
+            case 'scene':
+            case 'show-sprite':
+            case 'hide-all':
+            case 'dialogue':
+            case 'action':
+                // *** Logic การแสดงผล ***
+                if (type === 'scene') {
+                    sceneImage.style.backgroundImage = scenes[char];
+                    characterName.textContent = '';
+                    dialogueText.textContent = `--- ฉาก: ${char} ---`;
+                } else if (type === 'show-sprite') {
+                    showSprite(char, text); 
+                    characterName.textContent = '';
+                    dialogueText.textContent = `--- ${char} ปรากฏตัว ---`;
+                } else if (type === 'hide-all') {
+                    hideAllSprites();
+                    characterName.textContent = '';
+                    dialogueText.textContent = `--- ทุกคนออกจากฉาก ---`;
+                } else if (type === 'dialogue') {
+                    characterName.textContent = characters[char].name;
+                    dialogueText.textContent = text;
+                } else if (type === 'action') {
+                    characterName.textContent = characters[char].name;
+                    dialogueText.textContent = text;
+                    dialogueText.classList.add('action-text');
+                }
+                
+                currentStep++;
+                // กำหนดให้กล่องข้อความคลิกไปสเต็ปถัดไปได้
+                dialogueText.onclick = () => { nextStep(); }; 
+                break;
+            
+            case 'jump':
+                currentStep++;
+                nextStep(text);
+                break;
+                
+            case 'score':
+                // *** Logic การเพิ่มคะแนน ***
+                let change = 0;
+                if (text === '+1') {
+                    kao_score += 1;
+                    change = 1;
+                } else if (text === '-1') {
+                    kao_score -= 1;
+                    change = -1;
+                }
+                
+                updateScoreDisplay(); // อัปเดตคะแนน
+                showScoreChangeNotification(change); // แสดงการแจ้งเตือน
+                
+                currentStep++;
+                nextStep(); 
+                break;
+                
+            case 'condition':
+                // *** Logic เงื่อนไขฉากจบ ***
+                currentStep++;
+                const conditionText = char; 
+                const trueLabel = text;
+                const falseLabel = spritePos;
+                
+                if (eval(conditionText)) {
+                    nextStep(trueLabel);
+                } else {
+                    nextStep(falseLabel);
+                }
+                break;
+
+
+            case 'choice':
+                const choice1 = story[currentStep + 1];
+                const choice2 = story[currentStep + 2];
+                
+                characterName.textContent = '';
+                dialogueText.textContent = text; 
+                
+                if (choice1 && choice1[0] === 'choice-1') {
+                    const btn1 = createChoiceButton(choice1[1], () => { 
+                        currentStep += 3;
+                        nextStep(choice1[2]);
+                    });
+                    choicesContainer.appendChild(btn1);
+                }
+                if (choice2 && choice2[0] === 'choice-2') {
+                    const btn2 = createChoiceButton(choice2[1], () => { 
+                        currentStep += 3;
+                        nextStep(choice2[2]);
+                    });
+                    choicesContainer.appendChild(btn2);
+                }
+                break;
+
+            case 'label':
+                currentStep++;
+                nextStep();
+                break;
+                
+            default:
+                currentStep++;
+                nextStep();
+                break;
+        }
+    }
+
+    function createChoiceButton(text, onClickHandler) {
+        const button = document.createElement('button');
+        button.textContent = text;
+        button.className = 'choice-button';
+        button.addEventListener('click', onClickHandler);
+        return button;
+    }
+
+    // กำหนดเหตุการณ์สำหรับปุ่มเริ่มเกม
+    document.getElementById('start-button').addEventListener('click', showIntro);
+    document.getElementById('continue-button').addEventListener('click', startGame); 
+    
+</script>
+
+</body>
+</html>
